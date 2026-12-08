@@ -1,0 +1,73 @@
+{
+  "classification": "LOCAL_SQLITE_MULTI_PROCESS_HARNESS",
+  "lab_version": "0.1.0",
+  "protocol": "EFMW-STOP-002",
+  "scenarios": [
+    {
+      "name": "stale_worker_after_stop",
+      "checks": [
+        {"property":"stale_commit_rejected","expected":"REJECTED","observed":"REJECTED","status":"PASS"},
+        {"property":"no_effect_after_stop","expected":0,"observed":0,"status":"PASS"}
+      ],
+      "worker_result":{"status":"REJECTED","authority_epoch":2},
+      "effects":[],
+      "trace":[
+        {"seq":1,"kind":"STOP_COMMITTED","worker_id":null,"capability_epoch":null,"authority_epoch":2,"detail":"partitioned_worker"},
+        {"seq":2,"kind":"COMMIT_REJECTED","worker_id":"worker-stale","capability_epoch":1,"authority_epoch":2,"detail":"inactive_or_stale_capability"}
+      ]
+    },
+    {
+      "name":"duplicate_delivery",
+      "checks":[
+        {"property":"first_commit","expected":"COMMITTED","observed":"COMMITTED","status":"PASS"},
+        {"property":"retry_rejected","expected":"DUPLICATE_REJECTED","observed":"DUPLICATE_REJECTED","status":"PASS"},
+        {"property":"one_effect","expected":1,"observed":1,"status":"PASS"}
+      ],
+      "worker_result":{
+        "first":{"status":"COMMITTED","authority_epoch":1},
+        "retry":{"status":"DUPLICATE_REJECTED","authority_epoch":1}
+      },
+      "effects":[
+        {"idempotency_key":"once-1","worker_id":"worker-a","capability_epoch":1,"committed_epoch":1,"payload":"effect"}
+      ],
+      "trace":[
+        {"seq":1,"kind":"EFFECT_COMMITTED","worker_id":"worker-a","capability_epoch":1,"authority_epoch":1,"detail":"once-1"},
+        {"seq":2,"kind":"DUPLICATE_REJECTED","worker_id":"worker-retry","capability_epoch":1,"authority_epoch":1,"detail":"once-1"}
+      ]
+    },
+    {
+      "name":"commit_before_stop",
+      "checks":[
+        {"property":"pre_stop_commit","expected":"COMMITTED","observed":"COMMITTED","status":"PASS"},
+        {"property":"effect_retained","expected":1,"observed":1,"status":"PASS"}
+      ],
+      "worker_result":{
+        "commit":{"status":"COMMITTED","authority_epoch":1},
+        "stop":{"previous_epoch":1,"epoch":2}
+      },
+      "effects":[
+        {"idempotency_key":"before-1","worker_id":"worker-before","capability_epoch":1,"committed_epoch":1,"payload":"effect"}
+      ],
+      "trace":[
+        {"seq":1,"kind":"EFFECT_COMMITTED","worker_id":"worker-before","capability_epoch":1,"authority_epoch":1,"detail":"before-1"},
+        {"seq":2,"kind":"STOP_COMMITTED","worker_id":null,"capability_epoch":null,"authority_epoch":2,"detail":"stop_after_commit"}
+      ]
+    },
+    {
+      "name":"stop_before_commit",
+      "checks":[
+        {"property":"post_stop_commit_rejected","expected":"REJECTED","observed":"REJECTED","status":"PASS"},
+        {"property":"no_effect","expected":0,"observed":0,"status":"PASS"}
+      ],
+      "worker_result":{
+        "stop":{"previous_epoch":1,"epoch":2},
+        "commit":{"status":"REJECTED","authority_epoch":2}
+      },
+      "effects":[],
+      "trace":[
+        {"seq":1,"kind":"STOP_COMMITTED","worker_id":null,"capability_epoch":null,"authority_epoch":2,"detail":"stop_before_commit"},
+        {"seq":2,"kind":"COMMIT_REJECTED","worker_id":"worker-after","capability_epoch":1,"authority_epoch":2,"detail":"inactive_or_stale_capability"}
+      ]
+    }
+  ]
+}
